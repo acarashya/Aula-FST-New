@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Booking Aula FST – Formulir Reservasi</title>
+<meta name="description" content="Formulir pemesanan Aula FST. Booking per jam, per hari, atau per minggu dengan mudah.">
+
+<!-- PWA Meta Tags -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0f1e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aula FST">
+<meta name="application-name" content="Aula FST">
+<meta name="msapplication-TileColor" content="#0a0f1e">
+<meta name="msapplication-TileImage" content="icons/icon-144x144.png">
+
+<!-- PWA Icons -->
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-96x96.png">
+<link rel="apple-touch-icon" href="icons/icon-192x192.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152x152.png">
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-container">
+    <a href="index.html" class="nav-brand">
+      <div class="nav-brand-icon">🏛️</div>
+      <div class="nav-brand-text">
+        <span class="nav-brand-title">Aula FST</span>
+        <span class="nav-brand-sub">Sistem Reservasi</span>
+      </div>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">🏠 Beranda</a></li>
+      <li><a href="index.html#ketersediaan">📅 Ketersediaan</a></li>
+      <li><a href="booking.html" class="active">📋 Booking</a></li>
+      <li><a href="status.html">🔍 Cek Status</a></li>
+      <li><a href="admin.html" class="btn-nav-admin">⚙️ Admin</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="nav-icon-btn" id="themeToggle" onclick="toggleTheme()" title="Mode Terang">☀️</button>
+      <div style="position:relative;">
+        <button class="nav-icon-btn" onclick="document.getElementById('notifPanel').classList.toggle('show')">🔔<span class="notif-badge" id="notifBadge" style="display:none;">0</span></button>
+        <div class="notif-panel" id="notifPanel">
+          <div class="notif-panel-header">
+            <span>Notifikasi</span>
+            <button class="btn btn-sm btn-outline" style="padding:0.2rem 0.5rem;font-size:0.7rem;" onclick="markAllNotificationsRead();document.getElementById('notifPanel').classList.remove('show')">Tandai Semua Dibaca</button>
+          </div>
+          <div class="notif-panel-body" id="notifBody">
+            <div class="notif-empty">Tidak ada notifikasi</div>
+          </div>
+        </div>
+      </div>
+      <div class="nav-toggle" onclick="document.getElementById('navLinks').classList.toggle('open')">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<section class="section">
+  <div class="container" style="max-width:760px;">
+    <div class="section-title">📋 Formulir Reservasi Aula</div>
+    <div class="divider"></div>
+    <p class="section-subtitle">Isi formulir berikut untuk melakukan pemesanan Aula FST</p>
+
+    <!-- SUCCESS STATE -->
+    <div id="successState" style="display:none;text-align:center;padding:3rem 1rem;">
+      <div style="font-size:4rem;margin-bottom:1rem;">🎉</div>
+      <h2 style="font-size:1.75rem;font-weight:800;margin-bottom:0.75rem;">Booking Berhasil Dikirim!</h2>
+      <p style="color:var(--text-secondary);max-width:400px;margin:0 auto 0.5rem;">Reservasi Anda sedang menunggu konfirmasi dari admin. Simpan ID booking Anda untuk mengecek status.</p>
+      <div id="bookingIdDisplay" style="background:rgba(79,156,249,0.1);border:1px solid rgba(79,156,249,0.3);border-radius:12px;padding:1.25rem;margin:1.5rem auto;max-width:320px;">
+        <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.25rem;">ID Booking Anda</div>
+        <div id="bookingIdText" style="font-size:1.25rem;font-weight:800;color:var(--primary);font-family:monospace;user-select:all;"></div>
+      </div>
+      <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+        <a href="status.html" class="btn btn-outline" id="cekStatusBtn">🔍 Cek Status Reservasi</a>
+        <button class="btn btn-primary" onclick="resetForm()">📋 Booking Lagi</button>
+      </div>
+    </div>
+
+    <!-- FORM STATE -->
+    <div id="formState">
+      <!-- Steps Indicator -->
+      <div class="steps" id="stepsIndicator">
+        <div class="step active" id="step-ind-1"><div class="step-num">1</div><div class="step-label">Tipe</div></div>
+        <div class="step" id="step-ind-2"><div class="step-num">2</div><div class="step-label">Waktu</div></div>
+        <div class="step" id="step-ind-3"><div class="step-num">3</div><div class="step-label">Detail</div></div>
+        <div class="step" id="step-ind-4"><div class="step-num">4</div><div class="step-label">Konfirmasi</div></div>
+      </div>
+
+      <!-- STEP 1: Tipe Booking -->
+      <div class="step-content active card" id="step1">
+        <h3 style="margin-bottom:1.5rem;font-size:1.1rem;">Pilih Tipe Booking</h3>
+        <div class="booking-type-cards">
+          <div class="booking-type-card" id="type-hourly" onclick="selectType('hourly')">
+            <div class="booking-type-icon">⏱️</div>
+            <div class="booking-type-name">Per Jam</div>
+            <div class="booking-type-desc">Pilih jam mulai & selesai dalam satu hari</div>
+          </div>
+          <div class="booking-type-card" id="type-daily" onclick="selectType('daily')">
+            <div class="booking-type-icon">📅</div>
+            <div class="booking-type-name">Per Hari</div>
+            <div class="booking-type-desc">Seharian penuh (07:00–17:00)</div>
+          </div>
+          <div class="booking-type-card" id="type-weekly" onclick="selectType('weekly')">
+            <div class="booking-type-icon">📆</div>
+            <div class="booking-type-name">Per Minggu</div>
+            <div class="booking-type-desc">Booking berulang 1–4 minggu</div>
+          </div>
+        </div>
+        <div class="alert alert-info" id="typeAlert" style="display:none;"></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:1.5rem;">
+          <button class="btn btn-primary" onclick="goStep(2)" id="nextStep1" disabled>Lanjut →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: Waktu -->
+      <div class="step-content card" id="step2">
+        <h3 style="margin-bottom:1.5rem;font-size:1.1rem;">Pilih Tanggal & Waktu</h3>
+
+        <!-- HOURLY -->
+        <div id="fields-hourly" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Tanggal</label>
+            <input type="date" class="form-control" id="hourly-date" min="">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Jam Mulai</label>
+              <select class="form-control" id="hourly-start">
+                <option value="">-- Pilih --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jam Selesai</label>
+              <select class="form-control" id="hourly-end">
+                <option value="">-- Pilih --</option>
+              </select>
+            </div>
+          </div>
+          <div id="hourly-slot-preview"></div>
+        </div>
+
+        <!-- DAILY -->
+        <div id="fields-daily" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Tanggal</label>
+            <input type="date" class="form-control" id="daily-date" min="">
+          </div>
+          <div class="alert alert-info">📅 Booking harian: 07:00 – 17:00 (seharian penuh)</div>
+          <div id="daily-slot-preview"></div>
+        </div>
+
+        <!-- WEEKLY -->
+        <div id="fields-weekly" style="display:none;">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Tanggal Mulai</label>
+              <input type="date" class="form-control" id="weekly-start-date" min="">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Durasi</label>
+              <select class="form-control" id="weekly-duration">
+                <option value="1">1 Minggu</option>
+                <option value="2">2 Minggu</option>
+                <option value="3">3 Minggu</option>
+                <option value="4">4 Minggu</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hari dalam Seminggu</label>
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;" id="weekly-days">
+              <label class="day-check"><input type="checkbox" value="0"> Min</label>
+              <label class="day-check"><input type="checkbox" value="1"> Sen</label>
+              <label class="day-check"><input type="checkbox" value="2"> Sel</label>
+              <label class="day-check"><input type="checkbox" value="3"> Rab</label>
+              <label class="day-check"><input type="checkbox" value="4"> Kam</label>
+              <label class="day-check"><input type="checkbox" value="5"> Jum</label>
+              <label class="day-check"><input type="checkbox" value="6"> Sab</label>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Jam Mulai</label>
+              <select class="form-control" id="weekly-start-time">
+                <option value="">-- Pilih --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jam Selesai</label>
+              <select class="form-control" id="weekly-end-time">
+                <option value="">-- Pilih --</option>
+              </select>
+            </div>
+          </div>
+          <div id="weekly-preview"></div>
+        </div>
+
+        <div id="timeConflictAlert" class="alert alert-danger" style="display:none;"></div>
+        <div style="display:flex;justify-content:space-between;margin-top:1.5rem;">
+          <button class="btn btn-outline" onclick="goStep(1)">← Kembali</button>
+          <button class="btn btn-primary" onclick="goStep(3)" id="nextStep2" disabled>Lanjut →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: Data & Dokumen -->
+      <div class="step-content card" id="step3">
+        <h3 style="margin-bottom:1.5rem;font-size:1.1rem;">Detail Kegiatan & Pemohon</h3>
+        
+        <div class="form-group">
+          <label class="form-label">Nama Kegiatan *</label>
+          <input type="text" class="form-control" id="input-kegiatan" placeholder="Contoh: Seminar Nasional IoT">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Penanggung Jawab *</label>
+            <input type="text" class="form-control" id="input-pj" placeholder="Nama lengkap penanggung jawab">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Organisasi / Himpunan *</label>
+            <input type="text" class="form-control" id="input-org" placeholder="Nama organisasi penyelenggara">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nomor HP (WhatsApp) *</label>
+            <input type="tel" class="form-control" id="input-hp" placeholder="08xxxxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email (Opsional)</label>
+            <input type="email" class="form-control" id="input-email" placeholder="nama@email.com">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Catatan Tambahan (Opsional)</label>
+          <textarea class="form-control" id="input-notes" placeholder="Kebutuhan khusus, setup ruangan, dll." style="min-height: 80px;"></textarea>
+        </div>
+
+        <h3 style="margin:2rem 0 1rem;font-size:1.1rem;">Surat Permohonan / Proposal *</h3>
+        <div class="alert alert-warning" style="font-size:0.8rem;padding:0.75rem;">
+          ⚠️ Anda wajib mengunggah surat permohonan peminjaman aula atau proposal kegiatan yang sudah ditandatangani. Format wajib <strong>PDF</strong>, maksimal ukuran <strong>5 MB</strong>.
+        </div>
+        
+        <div class="file-upload-area" id="dropArea" onclick="document.getElementById('fileInput').click()">
+          <input type="file" id="fileInput" class="file-upload-input" accept="application/pdf">
+          <div class="file-upload-icon">📄</div>
+          <div class="file-upload-text">Klik untuk pilih file atau seret file ke sini</div>
+          <div class="file-upload-hint">Hanya format PDF (Maks. 5 MB)</div>
+        </div>
+
+        <div id="filePreview" style="display:none;">
+          <div class="file-preview">
+            <div class="file-preview-icon">📑</div>
+            <div class="file-preview-info">
+              <div class="file-preview-name" id="fileName">proposal-kegiatan.pdf</div>
+              <div class="file-preview-size" id="fileSize">2.4 MB</div>
+            </div>
+            <button class="file-preview-remove" onclick="removeFile(event)">Hapus</button>
+          </div>
+        </div>
+
+        <div id="step3-error" class="alert alert-danger" style="display:none;margin-top:1.5rem;"></div>
+        <div style="display:flex;justify-content:space-between;margin-top:1.5rem;">
+          <button class="btn btn-outline" onclick="goStep(2)">← Kembali</button>
+          <button class="btn btn-primary" onclick="goStep(4)">Lanjut →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: Konfirmasi -->
+      <div class="step-content card" id="step4">
+        <h3 style="margin-bottom:1.5rem;font-size:1.1rem;">✅ Konfirmasi Reservasi</h3>
+        <div id="confirmSummary" style="background:var(--bg-body);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1.5rem;"></div>
+        <div class="alert alert-warning">⚠️ Reservasi Anda akan diverifikasi oleh admin. Pastikan data dan dokumen yang diunggah sudah benar sebelum mengirim.</div>
+        <div style="display:flex;justify-content:space-between;margin-top:1.5rem;">
+          <button class="btn btn-outline" onclick="goStep(3)">← Kembali</button>
+          <button class="btn btn-primary btn-lg" onclick="submitBooking()" id="submitBtn">🚀 Kirim Reservasi</button>
+        </div>
+      </div>
+    </div><!-- /formState -->
+  </div>
+</section>
+
+<div id="toast-container" class="toast-container"></div>
+
+<style>
+.day-check {
+  display:flex;align-items:center;gap:0.4rem;cursor:pointer;
+  background:var(--bg-card);border:1px solid var(--border);
+  padding:0.4rem 0.75rem;border-radius:8px;font-size:0.85rem;
+  transition:all 0.2s;user-select:none;
+}
+.day-check:hover { border-color:var(--border-light); }
+.day-check input[type=checkbox]:checked + span,
+.day-check input { accent-color:var(--primary); }
+</style>
+
+<script src="app.js"></script>
+<script src="notification.js"></script>
+<script>
+initData().then(() => { showModeIndicator(); initNotificationUI(); });
+
+// State
+let bookingType = null;
+let currentStep = 1;
+let selectedFile = null;
+
+// File Upload Handling
+const dropArea = document.getElementById('dropArea');
+const fileInput = document.getElementById('fileInput');
+
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+  dropArea.addEventListener(eventName, preventDefaults, false);
+});
+function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
+
+['dragenter', 'dragover'].forEach(eventName => {
+  dropArea.addEventListener(eventName, () => dropArea.classList.add('dragover'), false);
+});
+['dragleave', 'drop'].forEach(eventName => {
+  dropArea.addEventListener(eventName, () => dropArea.classList.remove('dragover'), false);
+});
+
+dropArea.addEventListener('drop', handleDrop, false);
+fileInput.addEventListener('change', function() { handleFiles(this.files); });
+
+function handleDrop(e) {
+  const dt = e.dataTransfer;
+  const files = dt.files;
+  handleFiles(files);
+}
+
+function handleFiles(files) {
+  if (files.length === 0) return;
+  const file = files[0];
+  
+  if (file.type !== 'application/pdf') {
+    showToast('Hanya format PDF yang diperbolehkan!', 'error');
+    return;
+  }
+  
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('Ukuran file maksimal 5 MB!', 'error');
+    return;
+  }
+  
+  selectedFile = file;
+  document.getElementById('fileName').textContent = file.name;
+  document.getElementById('fileSize').textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+  
+  document.getElementById('dropArea').style.display = 'none';
+  document.getElementById('filePreview').style.display = 'block';
+  showToast('Dokumen berhasil dipilih', 'success');
+}
+
+function removeFile(e) {
+  e.stopPropagation();
+  selectedFile = null;
+  fileInput.value = '';
+  document.getElementById('dropArea').style.display = 'block';
+  document.getElementById('filePreview').style.display = 'none';
+}
+
+// Pre-fill date from URL param
+const urlParams = new URLSearchParams(window.location.search);
+const preDate = urlParams.get('date');
+
+// Populate hour selects
+function populateHourSelect(selId, fromH = 7, toH = 17) {
+  const sel = document.getElementById(selId);
+  sel.innerHTML = '<option value="">-- Pilih --</option>';
+  for (let h = fromH; h <= toH; h++) {
+    sel.innerHTML += `<option value="${h}">${formatTime(h)}</option>`;
+  }
+}
+
+populateHourSelect('hourly-start', 7, 16);
+populateHourSelect('hourly-end',   8, 17);
+populateHourSelect('weekly-start-time', 7, 16);
+populateHourSelect('weekly-end-time',   8, 17);
+
+// Set min date to today
+const todayStr = new Date().toISOString().split('T')[0];
+['hourly-date','daily-date','weekly-start-date'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.min = todayStr;
+});
+
+if (preDate) {
+  document.getElementById('hourly-date').value = preDate;
+  document.getElementById('daily-date').value = preDate;
+  document.getElementById('weekly-start-date').value = preDate;
+}
+
+function selectType(type) {
+  bookingType = type;
+  ['hourly','daily','weekly'].forEach(t => {
+    document.getElementById('type-' + t).classList.toggle('selected', t === type);
+  });
+  const msgs = {
+    hourly: '⏱️ Pilih tanggal dan rentang jam yang diinginkan (min. 1 jam)',
+    daily:  '📅 Aula akan digunakan seharian penuh dari 07:00 hingga 17:00',
+    weekly: '📆 Tentukan hari-hari berulang dan durasi dalam minggu'
+  };
+  const a = document.getElementById('typeAlert');
+  a.style.display = 'block';
+  a.textContent = msgs[type];
+  document.getElementById('nextStep1').disabled = false;
+}
+
+function goStep(n) {
+  if (n === 2 && !bookingType) { showToast('Pilih tipe booking terlebih dahulu', 'warning'); return; }
+  if (n === 3) { if (!validateStep2()) return; }
+  if (n === 4) { if (!validateStep3()) return; buildSummary(); }
+
+  currentStep = n;
+  document.querySelectorAll('.step-content').forEach((el, i) => {
+    el.classList.toggle('active', i + 1 === n);
+  });
+  for (let i = 1; i <= 4; i++) {
+    const ind = document.getElementById('step-ind-' + i);
+    ind.classList.remove('active','done');
+    if (i < n) ind.classList.add('done');
+    else if (i === n) ind.classList.add('active');
+  }
+
+  if (n === 2) showTypeFields();
+  window.scrollTo({ top: 150, behavior: 'smooth' });
+}
+
+function showTypeFields() {
+  ['hourly','daily','weekly'].forEach(t => {
+    document.getElementById('fields-' + t).style.display = t === bookingType ? 'block' : 'none';
+  });
+}
+
+// Validate Step 2
+function validateStep2() {
+  document.getElementById('timeConflictAlert').style.display = 'none';
+  let dates = [], startTime, endTime;
+
+  if (bookingType === 'hourly') {
+    const d = document.getElementById('hourly-date').value;
+    const s = parseInt(document.getElementById('hourly-start').value);
+    const e = parseInt(document.getElementById('hourly-end').value);
+    if (!d || isNaN(s) || isNaN(e)) { showToast('Lengkapi tanggal dan waktu', 'warning'); return false; }
+    if (e <= s) { showToast('Jam selesai harus setelah jam mulai', 'warning'); return false; }
+    dates = [d]; startTime = s; endTime = e;
+  } else if (bookingType === 'daily') {
+    const d = document.getElementById('daily-date').value;
+    if (!d) { showToast('Pilih tanggal terlebih dahulu', 'warning'); return false; }
+    dates = [d]; startTime = 7; endTime = 17;
+  } else if (bookingType === 'weekly') {
+    const sd = document.getElementById('weekly-start-date').value;
+    const dur = parseInt(document.getElementById('weekly-duration').value);
+    const s = parseInt(document.getElementById('weekly-start-time').value);
+    const e = parseInt(document.getElementById('weekly-end-time').value);
+    const days = Array.from(document.querySelectorAll('#weekly-days input:checked')).map(cb => parseInt(cb.value));
+    if (!sd || isNaN(s) || isNaN(e)) { showToast('Lengkapi semua field waktu', 'warning'); return false; }
+    if (e <= s) { showToast('Jam selesai harus setelah jam mulai', 'warning'); return false; }
+    if (days.length === 0) { showToast('Pilih minimal 1 hari dalam seminggu', 'warning'); return false; }
+    dates = generateWeeklyDates(sd, dur, days);
+    startTime = s; endTime = e;
+    if (dates.length === 0) { showToast('Tidak ada tanggal yang cocok', 'warning'); return false; }
+  }
+
+  const conflict = checkConflict(dates, startTime, endTime);
+  if (conflict.conflict) {
+    const el = document.getElementById('timeConflictAlert');
+    el.style.display = 'block';
+    el.innerHTML = `❌ Terjadi konflik pada <strong>${formatDate(conflict.date)}</strong> dengan booking "<strong>${conflict.booking.kegiatan || conflict.booking.name}</strong>" (${formatTime(conflict.booking.startTime)}–${formatTime(conflict.booking.endTime)}).`;
+    return false;
+  }
+
+  document.getElementById('nextStep2').disabled = false;
+  return true;
+}
+
+// Validate Step 3
+function validateStep3() {
+  const keg  = document.getElementById('input-kegiatan').value.trim();
+  const pj   = document.getElementById('input-pj').value.trim();
+  const org  = document.getElementById('input-org').value.trim();
+  const hp   = document.getElementById('input-hp').value.trim();
+  const errEl= document.getElementById('step3-error');
+
+  if (!keg || !pj || !org || !hp) {
+    errEl.style.display = 'block';
+    errEl.textContent = '⚠️ Nama Kegiatan, Penanggung Jawab, Organisasi, dan Nomor HP wajib diisi.';
+    return false;
+  }
+  
+  if (!selectedFile) {
+    errEl.style.display = 'block';
+    errEl.textContent = '⚠️ Surat Permohonan / Proposal wajib diunggah (Format PDF).';
+    return false;
+  }
+
+  errEl.style.display = 'none';
+  return true;
+}
+
+// Build confirmation summary
+function buildSummary() {
+  let dateInfo = '';
+  if (bookingType === 'hourly') {
+    const d = document.getElementById('hourly-date').value;
+    const s = parseInt(document.getElementById('hourly-start').value);
+    const e = parseInt(document.getElementById('hourly-end').value);
+    dateInfo = `<strong>${formatDate(d)}</strong> | ${formatTime(s)} – ${formatTime(e)} (${e-s} jam)`;
+  } else if (bookingType === 'daily') {
+    const d = document.getElementById('daily-date').value;
+    dateInfo = `<strong>${formatDate(d)}</strong> | 07:00 – 17:00 (Seharian penuh)`;
+  } else {
+    const sd = document.getElementById('weekly-start-date').value;
+    const dur = document.getElementById('weekly-duration').value;
+    const s = parseInt(document.getElementById('weekly-start-time').value);
+    const e = parseInt(document.getElementById('weekly-end-time').value);
+    const days = Array.from(document.querySelectorAll('#weekly-days input:checked')).map(cb => parseInt(cb.value));
+    const dates = generateWeeklyDates(sd, parseInt(dur), days);
+    const dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+    dateInfo = `<strong>${dur} Minggu</strong> mulai ${formatDate(sd)} | Hari: ${days.map(d=>dayNames[d]).join(', ')} | ${formatTime(s)}–${formatTime(e)} | Total: ${dates.length} hari`;
+  }
+
+  document.getElementById('confirmSummary').innerHTML = `
+    <div style="display:grid;gap:0.75rem;">
+      <div style="display:flex;gap:1rem;"><span style="color:var(--text-muted);min-width:120px;">Tipe Booking</span><strong>${getBookingTypeLabel(bookingType)}</strong></div>
+      <div style="display:flex;gap:1rem;"><span style="color:var(--text-muted);min-width:120px;">Waktu</span><span>${dateInfo}</span></div>
+      <div style="display:flex;gap:1rem;"><span style="color:var(--text-muted);min-width:120px;">Nama Kegiatan</span><strong>${document.getElementById('input-kegiatan').value}</strong></div>
+      <div style="display:flex;gap:1rem;"><span style="color:var(--text-muted);min-width:120px;">Penanggung Jwb</span><span>${document.getElementById('input-pj').value}</span></div>
+      <div style="display:flex;gap:1rem;"><span style="color:var(--text-muted);min-width:120px;">Organisasi</span><span>${document.getElementById('input-org').value}</span></div>
+      <div style="display:flex;gap:1rem;"><span style="color:var(--text-muted);min-width:120px;">No. HP</span><span>${document.getElementById('input-hp').value}</span></div>
+      <div style="display:flex;gap:1rem;margin-top:0.5rem;padding-top:0.5rem;border-top:1px dashed var(--border);">
+        <span style="color:var(--text-muted);min-width:120px;">Dokumen</span>
+        <span style="display:flex;align-items:center;gap:0.5rem;"><span style="font-size:1.2rem;">📄</span> ${selectedFile ? selectedFile.name : 'Belum ada'}</span>
+      </div>
+    </div>`;
+}
+
+async function submitBooking() {
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Mengunggah Dokumen...';
+
+  let dates = [], startTime, endTime;
+  if (bookingType === 'hourly') {
+    dates = [document.getElementById('hourly-date').value];
+    startTime = parseInt(document.getElementById('hourly-start').value);
+    endTime   = parseInt(document.getElementById('hourly-end').value);
+  } else if (bookingType === 'daily') {
+    dates = [document.getElementById('daily-date').value];
+    startTime = 7; endTime = 17;
+  } else {
+    const sd  = document.getElementById('weekly-start-date').value;
+    const dur = parseInt(document.getElementById('weekly-duration').value);
+    const s   = parseInt(document.getElementById('weekly-start-time').value);
+    const e   = parseInt(document.getElementById('weekly-end-time').value);
+    const days= Array.from(document.querySelectorAll('#weekly-days input:checked')).map(cb=>parseInt(cb.value));
+    dates = generateWeeklyDates(sd, dur, days);
+    startTime = s; endTime = e;
+  }
+
+  // Create FormData for multipart upload
+  const formData = new FormData();
+  formData.append('bookingType', bookingType);
+  formData.append('dates', JSON.stringify(dates));
+  formData.append('startTime', startTime);
+  formData.append('endTime', endTime);
+  formData.append('kegiatan', document.getElementById('input-kegiatan').value.trim());
+  formData.append('penanggung_jawab', document.getElementById('input-pj').value.trim());
+  formData.append('organization', document.getElementById('input-org').value.trim());
+  formData.append('no_hp', document.getElementById('input-hp').value.trim());
+  formData.append('email', document.getElementById('input-email').value.trim());
+  formData.append('notes', document.getElementById('input-notes').value.trim());
+  
+  if (selectedFile) {
+    formData.append('dokumen', selectedFile);
+  }
+
+  // Fallback map for older db schemas
+  formData.append('name', document.getElementById('input-pj').value.trim());
+  formData.append('phone', document.getElementById('input-hp').value.trim());
+  formData.append('purpose', document.getElementById('input-kegiatan').value.trim());
+
+  try {
+    const saved = await addBookingWithFile(formData);
+    document.getElementById('formState').style.display = 'none';
+    document.getElementById('successState').style.display = 'block';
+    document.getElementById('bookingIdText').textContent = saved.id;
+    document.getElementById('cekStatusBtn').href = `status.html?id=${saved.id}`;
+    
+    showToast('Booking berhasil dikirim!', 'success');
+    
+    // Add local notification
+    addNotification('Reservasi Berhasil Dikirim', `Pengajuan untuk ${saved.kegiatan || saved.purpose} telah diterima dan sedang menunggu verifikasi admin.`, 'success');
+  } catch(err) {
+    showToast(err.message || 'Gagal mengirim booking', 'error');
+    btn.disabled = false;
+    btn.textContent = '🚀 Kirim Reservasi';
+  }
+}
+
+function resetForm() {
+  location.reload();
+}
+
+// Watch hourly time changes for slot preview
+document.getElementById('hourly-date').addEventListener('change', updateHourlyPreview);
+document.getElementById('hourly-start').addEventListener('change', updateHourlyPreview);
+document.getElementById('hourly-end').addEventListener('change', updateHourlyPreview);
+document.getElementById('daily-date').addEventListener('change', updateDailyPreview);
+
+function updateHourlyPreview() {
+  const d = document.getElementById('hourly-date').value;
+  const s = parseInt(document.getElementById('hourly-start').value);
+  const e = parseInt(document.getElementById('hourly-end').value);
+  if (!d || isNaN(s) || isNaN(e)) return;
+  const hours = getAvailableHours(d);
+  let html = `<div style="margin-top:1rem;"><div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;">Ketersediaan slot:</div><div class="time-slots">`;
+  for (const slot of hours) {
+    const sel = slot.hour >= s && slot.hour < e;
+    const cls = slot.booked ? 'booked' : sel ? 'selected' : 'available';
+    html += `<div class="time-slot ${cls}">${formatTime(slot.hour)}–${formatTime(slot.hour+1)}</div>`;
+  }
+  html += `</div></div>`;
+  document.getElementById('hourly-slot-preview').innerHTML = html;
+  const conflict = checkConflict([d], s, e);
+  document.getElementById('nextStep2').disabled = !!conflict.conflict;
+}
+
+function updateDailyPreview() {
+  const d = document.getElementById('daily-date').value;
+  if (!d) return;
+  const status = getDateStatus(d);
+  const el = document.getElementById('daily-slot-preview');
+  if (status === 'full') {
+    el.innerHTML = `<div class="alert alert-danger" style="margin-top:1rem;">❌ Tanggal ini sudah penuh. Pilih tanggal lain.</div>`;
+    document.getElementById('nextStep2').disabled = true;
+  } else if (status === 'partial') {
+    el.innerHTML = `<div class="alert alert-warning" style="margin-top:1rem;">⚠️ Tanggal ini sudah ada booking. Booking harian (07:00–17:00) tidak dapat dilakukan. Pilih tanggal lain atau gunakan booking per jam.</div>`;
+    document.getElementById('nextStep2').disabled = true;
+  } else {
+    el.innerHTML = `<div class="alert alert-success" style="margin-top:1rem;">✅ Tanggal tersedia untuk booking harian!</div>`;
+    document.getElementById('nextStep2').disabled = false;
+  }
+}
+</script>
+<script src="pwa.js"></script>
+</body>
+</html>

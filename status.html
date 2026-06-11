@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cek Status Reservasi – Aula FST</title>
+<meta name="description" content="Lacak dan pantau status permohonan reservasi Aula FST Anda.">
+
+<!-- PWA Meta Tags -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0f1e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aula FST">
+
+<!-- PWA Icons -->
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-96x96.png">
+<link rel="apple-touch-icon" href="icons/icon-192x192.png">
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-container">
+    <a href="index.html" class="nav-brand">
+      <div class="nav-brand-icon">🏛️</div>
+      <div class="nav-brand-text">
+        <span class="nav-brand-title">Aula FST</span>
+        <span class="nav-brand-sub">Sistem Reservasi</span>
+      </div>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">🏠 Beranda</a></li>
+      <li><a href="index.html#ketersediaan">📅 Ketersediaan</a></li>
+      <li><a href="booking.html">📋 Booking</a></li>
+      <li><a href="status.html" class="active">🔍 Cek Status</a></li>
+      <li><a href="admin.html" class="btn-nav-admin">⚙️ Admin</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="nav-icon-btn" id="themeToggle" onclick="toggleTheme()" title="Mode Terang">☀️</button>
+      <div style="position:relative;">
+        <button class="nav-icon-btn" onclick="document.getElementById('notifPanel').classList.toggle('show')">🔔<span class="notif-badge" id="notifBadge" style="display:none;">0</span></button>
+        <div class="notif-panel" id="notifPanel">
+          <div class="notif-panel-header"><span>Notifikasi</span><button class="btn btn-sm btn-outline" style="padding:0.2rem 0.5rem;font-size:0.7rem;" onclick="markAllNotificationsRead();document.getElementById('notifPanel').classList.remove('show')">Tandai Semua Dibaca</button></div>
+          <div class="notif-panel-body" id="notifBody"><div class="notif-empty">Tidak ada notifikasi</div></div>
+        </div>
+      </div>
+      <div class="nav-toggle" onclick="document.getElementById('navLinks').classList.toggle('open')">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<section class="section">
+  <div class="container">
+    
+    <div class="status-card-large card card-no-hover">
+      <div class="status-icon-large">🔍</div>
+      <h1 style="font-size:1.75rem;font-weight:800;margin-bottom:0.5rem;">Cek Status Reservasi</h1>
+      <p style="color:var(--text-secondary);margin-bottom:2rem;font-size:0.95rem;">Masukkan ID Booking (contoh: BKG-XXXX-XXXX) yang Anda dapatkan saat melakukan reservasi.</p>
+      
+      <form onsubmit="handleSearch(event)" class="status-search-wrap">
+        <input type="text" class="form-control" id="searchId" placeholder="BKG-XXXX-XXXX" required style="font-family:monospace;font-size:1rem;text-transform:uppercase;">
+        <button type="submit" class="btn btn-primary" id="searchBtn">Cari Reservasi</button>
+      </form>
+    </div>
+
+    <div id="resultContainer" style="display:none;max-width:760px;margin:2rem auto 0;">
+      <!-- Loaded via JS -->
+    </div>
+
+  </div>
+</section>
+
+<div id="toast-container" class="toast-container"></div>
+
+<script src="app.js"></script>
+<script src="notification.js"></script>
+<script>
+initData().then(() => { showModeIndicator(); initNotificationUI(); });
+
+// Handle initial param
+const urlParams = new URLSearchParams(window.location.search);
+const preId = urlParams.get('id');
+if (preId) {
+  document.getElementById('searchId').value = preId;
+  performSearch(preId);
+}
+
+async function handleSearch(e) {
+  e.preventDefault();
+  const id = document.getElementById('searchId').value.trim().toUpperCase();
+  if (!id) return;
+  
+  // Update URL without reloading
+  const newUrl = new URL(window.location);
+  newUrl.searchParams.set('id', id);
+  window.history.pushState({path:newUrl.href}, '', newUrl.href);
+  
+  performSearch(id);
+}
+
+async function performSearch(id) {
+  const btn = document.getElementById('searchBtn');
+  const container = document.getElementById('resultContainer');
+  
+  btn.disabled = true;
+  btn.textContent = 'Mencari...';
+  container.style.display = 'none';
+  
+  try {
+    const b = await trackBooking(id);
+    renderResult(b);
+    container.style.display = 'block';
+    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch(err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Cari Reservasi';
+  }
+}
+
+function renderResult(b) {
+  const container = document.getElementById('resultContainer');
+  
+  // Document link
+  let docHtml = `<span class="badge" style="background:var(--bg-body);border:1px solid var(--border);color:var(--text-muted);">Tidak dilampirkan</span>`;
+  if (b.dokumen) {
+    const url = _cache.useAPI ? `http://localhost:3000/api/uploads/${b.dokumen}` : '#';
+    docHtml = `<a href="${url}" target="_blank" class="badge badge-primary" style="text-decoration:none;" onclick="if(this.getAttribute('href')==='#'){alert('File tidak tersedia dalam mode offline.');return false;}">📄 Lihat Dokumen</a>`;
+  }
+
+  // Timeline
+  let tl1='', tl2='', tl3='', tl4='';
+  if (b.status === 'pending') {
+    tl1='done'; tl2='active';
+  } else if (b.status === 'approved') {
+    tl1='done'; tl2='done'; tl3='active';
+  } else if (b.status === 'rejected') {
+    tl1='done'; tl2='done'; tl4='rejected';
+  }
+
+  let rejectionHtml = '';
+  if (b.status === 'rejected') {
+    rejectionHtml = `
+      <div class="rejection-box" style="margin-bottom:2rem;">
+        <div class="rejection-box-title">Alasan Penolakan dari Admin:</div>
+        <div class="rejection-box-text">${b.alasan_penolakan || 'Tidak ada alasan yang diberikan.'}</div>
+      </div>
+    `;
+  }
+  
+  let approvalHtml = '';
+  if (b.status === 'approved') {
+    approvalHtml = `
+      <div class="approval-box" style="margin-bottom:2rem;">
+        <div class="approval-box-title">🎉 Reservasi Disetujui!</div>
+        <div class="approval-box-text">Aula telah dipesan untuk kegiatan Anda. Harap mematuhi peraturan dan menjaga kebersihan selama menggunakan aula.</div>
+      </div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="card card-no-hover" style="margin-bottom:2rem;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border);">
+        <div>
+          <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.25rem;">ID Reservasi</div>
+          <div style="font-size:1.25rem;font-weight:700;font-family:monospace;">${b.id}</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.25rem;">Dibuat: ${formatDateTime(b.created_at || b.createdAt)}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="margin-bottom:0.5rem;">${getStatusBadge(b.status)}</div>
+        </div>
+      </div>
+
+      ${rejectionHtml}
+      ${approvalHtml}
+
+      <div class="grid-2">
+        <div class="status-detail">
+          <h4 style="margin-bottom:1rem;color:var(--text-secondary);font-size:0.85rem;text-transform:uppercase;">Informasi Waktu</h4>
+          <div class="status-detail-row"><span class="status-detail-label">Tanggal</span><span class="status-detail-value">${formatDateRange(b.dates)}</span></div>
+          <div class="status-detail-row"><span class="status-detail-label">Waktu</span><span class="status-detail-value">${formatTime(b.startTime)} – ${formatTime(b.endTime)}</span></div>
+          <div class="status-detail-row"><span class="status-detail-label">Tipe Booking</span><span class="status-detail-value">${getBookingTypeLabel(b.bookingType)}</span></div>
+        </div>
+        
+        <div class="status-detail">
+          <h4 style="margin-bottom:1rem;color:var(--text-secondary);font-size:0.85rem;text-transform:uppercase;">Informasi Kegiatan</h4>
+          <div class="status-detail-row"><span class="status-detail-label">Nama Kegiatan</span><span class="status-detail-value">${b.kegiatan || b.purpose || b.name}</span></div>
+          <div class="status-detail-row"><span class="status-detail-label">Organisasi</span><span class="status-detail-value">${b.organization}</span></div>
+          <div class="status-detail-row"><span class="status-detail-label">Penanggung Jwb</span><span class="status-detail-value">${b.penanggung_jawab || b.name}</span></div>
+          <div class="status-detail-row"><span class="status-detail-label">Dokumen</span><span class="status-detail-value">${docHtml}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card card-no-hover">
+      <h3 style="margin-bottom:1.5rem;font-size:1.1rem;">Timeline Proses</h3>
+      <div class="status-timeline">
+        <div class="timeline-item ${tl1}">
+          <div class="timeline-dot"></div>
+          <div class="timeline-title">Pengajuan Diterima</div>
+          <div class="timeline-time">${formatDateTime(b.created_at || b.createdAt)}</div>
+          <div class="timeline-desc">Data dan dokumen telah berhasil masuk ke sistem.</div>
+        </div>
+        <div class="timeline-item ${tl2}">
+          <div class="timeline-dot"></div>
+          <div class="timeline-title">Verifikasi Admin</div>
+          <div class="timeline-time">${b.status !== 'pending' ? formatDateTime(b.updated_at || b.updatedAt || new Date().toISOString()) : 'Sedang diproses...'}</div>
+          <div class="timeline-desc">Pengecekan ketersediaan jadwal dan kelengkapan dokumen.</div>
+        </div>
+        ${b.status !== 'rejected' ? `
+        <div class="timeline-item ${tl3}">
+          <div class="timeline-dot"></div>
+          <div class="timeline-title">Disetujui</div>
+          <div class="timeline-time">${b.status === 'approved' ? 'Selesai' : 'Menunggu verifikasi'}</div>
+          <div class="timeline-desc">Reservasi telah final dan aula dapat digunakan.</div>
+        </div>
+        ` : `
+        <div class="timeline-item ${tl4}">
+          <div class="timeline-dot"></div>
+          <div class="timeline-title" style="color:var(--danger);">Ditolak</div>
+          <div class="timeline-time">Selesai</div>
+          <div class="timeline-desc">Pengajuan reservasi tidak dapat dilanjutkan.</div>
+        </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+function formatDateRange(dates) {
+  if (!dates || !dates.length) return '-';
+  if (dates.length === 1) return formatDate(dates[0]);
+  return `${formatDate(dates[0])} <span style="color:var(--text-muted);">s/d</span> ${formatDate(dates[dates.length-1])}`;
+}
+</script>
+</body>
+</html>
