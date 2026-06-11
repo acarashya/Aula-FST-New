@@ -444,7 +444,7 @@ function getDocLinkHtml(b) {
   if (!b.dokumen) return `<span class="badge" style="background:var(--bg-body);border:1px solid var(--border);color:var(--text-muted);">Tidak ada</span>`;
   let url = '#';
   if (_cache.useAPI) {
-    url = `http://localhost:3000/api/uploads/${b.dokumen}`;
+    url = b.dokumen.startsWith('http') ? b.dokumen : `/api/uploads/${b.dokumen}`;
   } else {
     // Note: LocalStorage fallback won't have actual files, just names
     url = '#';
@@ -457,7 +457,7 @@ function openDetail(id) {
   const b = getBookings().find(x => x.id === id);
   if (!b) return;
 
-  const docUrl = _cache.useAPI && b.dokumen ? `http://localhost:3000/api/uploads/${b.dokumen}` : '#';
+  const docUrl = _cache.useAPI && b.dokumen ? (b.dokumen.startsWith('http') ? b.dokumen : `/api/uploads/${b.dokumen}`) : '#';
   const docHtml = b.dokumen 
     ? `<a href="${docUrl}" target="_blank" class="btn btn-outline" style="margin-top:0.5rem;">📄 Lihat Dokumen Proposal</a>` 
     : `<div class="alert alert-warning" style="margin-top:0.5rem;padding:0.5rem;">Tidak ada dokumen terlampir</div>`;

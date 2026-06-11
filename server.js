@@ -15,31 +15,48 @@ const supabaseUrl = process.env.SUPABASE_URL || 'https://qetmrqvxuqvvgxiinhzv.su
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-// Ensure uploads directory exists (local only)
-const UPLOADS_DIR = isVercel ? path.join('/tmp', 'uploads') : path.join(__dirname, 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
+const STORAGE_BUCKET = 'dokumen';
 
-// ── Multer Config (PDF only, max 5MB) ──
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, UPLOADS_DIR),
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + '-' + file.originalname.replace(/[^a-zA-Z0-9.\-_]/g, '_'));
+// Ensure storage bucket exists
+(async () => {
+  const { data: buckets } = await supabase.storage.listBuckets();
+  const exists = buckets && buckets.some(b => b.name === STORAGE_BUCKET);
+  if (!exists) {
+    await supabase.storage.createBucket(STORAGE_BUCKET, { public: true, fileSizeLimit: 5 * 1024 * 1024 });
+    console.log('  📦 Supabase Storage bucket "dokumen" created');
   }
-});
+})();
+
+// ── Multer Config (memory storage for Supabase upload, PDF only, max 5MB) ──
+const memStorage = multer.memoryStorage();
 const fileFilter = (req, file, cb) => {
   if (file.mimetype === 'application/pdf') cb(null, true);
   else cb(new Error('Hanya file PDF yang diperbolehkan'), false);
 };
-const upload = multer({ storage, fileFilter, limits: { fileSize: 5 * 1024 * 1024 } });
+const upload = multer({ storage: memStorage, fileFilter, limits: { fileSize: 5 * 1024 * 1024 } });
+
+// Helper: upload file buffer to Supabase Storage and return public URL
+async function uploadToStorage(fileBuffer, originalName) {
+  const uniqueName = Date.now() + '-' + Math.round(Math.random() * 1E9) + '-' + originalName.replace(/[^a-zA-Z0-9.\-_]/g, '_');
+  const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(uniqueName, fileBuffer, {
+    contentType: 'application/pdf',
+    upsert: false
+  });
+  if (error) throw new Error('Gagal upload file: ' + error.message);
+  const { data: urlData } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(uniqueName);
+  return { fileName: uniqueName, publicUrl: urlData.publicUrl };
+}
+
+// Helper: delete file from Supabase Storage
+async function deleteFromStorage(fileName) {
+  if (!fileName) return;
+  await supabase.storage.from(STORAGE_BUCKET).remove([fileName]);
+}
 
 // ── Middleware ──
 app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname)); // Serve HTML/CSS/JS files
-app.use('/uploads', express.static(UPLOADS_DIR)); // Serve uploaded files
 
 function generateId() {
   return 'BKG-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substr(2, 4).toUpperCase();
@@ -206,6 +223,17 @@ app.post('/api/bookings', upload.single('dokumen'), async (req, res) => {
       }
     }
 
+    // Upload file to Supabase Storage if present
+    let dokumenUrl = null;
+    let dokumenFileName = null;
+    let dokumenOriginal = null;
+    if (req.file) {
+      const uploaded = await uploadToStorage(req.file.buffer, req.file.originalname);
+      dokumenUrl = uploaded.publicUrl;
+      dokumenFileName = uploaded.fileName;
+      dokumenOriginal = req.file.originalname;
+    }
+
     const newBooking = {
       id: generateId(),
       bookingType,
@@ -221,8 +249,9 @@ app.post('/api/bookings', upload.single('dokumen'), async (req, res) => {
       email: (email || '').trim(),
       purpose: finalPurpose.trim(),
       notes: (notes || '').trim(),
-      dokumen: req.file ? req.file.filename : null,
-      dokumen_original: req.file ? req.file.originalname : null,
+      dokumen: dokumenUrl,
+      dokumen_original: dokumenOriginal,
+      dokumen_storage: dokumenFileName,
       status: 'pending',
       alasan_penolakan: null,
       created_at: new Date().toISOString(),
@@ -258,11 +287,11 @@ app.put('/api/bookings/:id', async (req, res) => {
 
 app.delete('/api/bookings/:id', async (req, res) => {
   try {
-    const { data: booking } = await supabase.from('bookings').select('dokumen').eq('id', req.params.id).single();
+    const { data: booking } = await supabase.from('bookings').select('dokumen_storage').eq('id', req.params.id).single();
     
-    if (booking && booking.dokumen) {
-      const filePath = path.join(UPLOADS_DIR, booking.dokumen);
-      try { if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (e) { }
+    // Delete file from Supabase Storage
+    if (booking && booking.dokumen_storage) {
+      await deleteFromStorage(booking.dokumen_storage);
     }
 
     const { error } = await supabase.from('bookings').delete().eq('id', req.params.id);

@@ -131,7 +131,7 @@ function renderResult(b) {
   // Document link
   let docHtml = `<span class="badge" style="background:var(--bg-body);border:1px solid var(--border);color:var(--text-muted);">Tidak dilampirkan</span>`;
   if (b.dokumen) {
-    const url = _cache.useAPI ? `http://localhost:3000/api/uploads/${b.dokumen}` : '#';
+    const url = _cache.useAPI ? (b.dokumen.startsWith('http') ? b.dokumen : `/api/uploads/${b.dokumen}`) : '#';
     docHtml = `<a href="${url}" target="_blank" class="badge badge-primary" style="text-decoration:none;" onclick="if(this.getAttribute('href')==='#'){alert('File tidak tersedia dalam mode offline.');return false;}">📄 Lihat Dokumen</a>`;
   }
 
