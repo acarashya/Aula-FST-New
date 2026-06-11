@@ -9,7 +9,7 @@
       "src": "**/*",
       "use": "@vercel/static",
       "config": {
-        "exclude": ["server.js", "package.json", "package-lock.json", "node_modules/**"]
+        "exclude": ["server.js", "package.json", "package-lock.json", "node_modules/**", ".env", "setup-db.js", ".gitignore"]
       }
     }
   ],

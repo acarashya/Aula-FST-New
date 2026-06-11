@@ -4,7 +4,7 @@
 // Features: Upload, Stats, Theme, Notifications
 // =====================================================================
 
-const API_BASE = 'http://localhost:3000/api';
+const API_BASE = '/api';
 const LS_KEY   = 'aula_fst_v3';
 const SES_KEY  = 'aula_fst_admin';
 const THEME_KEY = 'aula_fst_theme';
