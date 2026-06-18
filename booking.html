@@ -201,6 +201,7 @@
             </div>
           </div>
           <div id="weekly-preview"></div>
+          <div id="weekly-day-status" style="margin-top:1rem;"></div>
         </div>
 
         <div id="timeConflictAlert" class="alert alert-danger" style="display:none;"></div>
@@ -619,6 +620,15 @@ document.getElementById('hourly-start').addEventListener('change', updateHourlyP
 document.getElementById('hourly-end').addEventListener('change', updateHourlyPreview);
 document.getElementById('daily-date').addEventListener('change', updateDailyPreview);
 
+// Watch weekly field changes for live preview
+document.getElementById('weekly-start-date').addEventListener('change', updateWeeklyPreview);
+document.getElementById('weekly-duration').addEventListener('change', updateWeeklyPreview);
+document.getElementById('weekly-start-time').addEventListener('change', updateWeeklyPreview);
+document.getElementById('weekly-end-time').addEventListener('change', updateWeeklyPreview);
+document.querySelectorAll('#weekly-days input[type=checkbox]').forEach(cb => {
+  cb.addEventListener('change', updateWeeklyPreview);
+});
+
 function updateHourlyPreview() {
   const d = document.getElementById('hourly-date').value;
   const s = parseInt(document.getElementById('hourly-start').value);
@@ -651,6 +661,107 @@ function updateDailyPreview() {
   } else {
     el.innerHTML = `<div class="alert alert-success" style="margin-top:1rem;">✅ Tanggal tersedia untuk booking harian!</div>`;
     document.getElementById('nextStep2').disabled = false;
+  }
+}
+
+function updateWeeklyPreview() {
+  const sd = document.getElementById('weekly-start-date').value;
+  const dur = parseInt(document.getElementById('weekly-duration').value);
+  const s = parseInt(document.getElementById('weekly-start-time').value);
+  const e = parseInt(document.getElementById('weekly-end-time').value);
+  const days = Array.from(document.querySelectorAll('#weekly-days input:checked')).map(cb => parseInt(cb.value));
+  const previewEl = document.getElementById('weekly-preview');
+  const statusEl = document.getElementById('weekly-day-status');
+  const nextBtn = document.getElementById('nextStep2');
+  const conflictEl = document.getElementById('timeConflictAlert');
+  conflictEl.style.display = 'none';
+
+  // Need at minimum start date, days selected, start time and end time
+  if (!sd || days.length === 0 || isNaN(s) || isNaN(e)) {
+    previewEl.innerHTML = '';
+    statusEl.innerHTML = '';
+    // Enable the button only if all basic fields are filled (allow next to trigger validation toast)
+    nextBtn.disabled = !sd || days.length === 0 || isNaN(s) || isNaN(e);
+    return;
+  }
+
+  if (e <= s) {
+    previewEl.innerHTML = `<div class="alert alert-danger" style="margin-top:1rem;">❌ Jam selesai harus setelah jam mulai.</div>`;
+    statusEl.innerHTML = '';
+    nextBtn.disabled = true;
+    return;
+  }
+
+  const dates = generateWeeklyDates(sd, dur, days);
+  if (dates.length === 0) {
+    previewEl.innerHTML = `<div class="alert alert-warning" style="margin-top:1rem;">⚠️ Tidak ada tanggal yang cocok dengan hari yang dipilih.</div>`;
+    statusEl.innerHTML = '';
+    nextBtn.disabled = true;
+    return;
+  }
+
+  const dayNames = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+
+  // Check each date for availability status
+  let hasConflict = false;
+  let conflictDate = null;
+  let conflictBooking = null;
+  let html = `<div style="font-size:0.85rem;font-weight:600;margin-bottom:0.75rem;color:var(--text-secondary);">📋 Jadwal ${dates.length} hari (${dur} minggu):</div>`;
+  html += `<div style="display:flex;flex-direction:column;gap:0.5rem;max-height:300px;overflow-y:auto;padding-right:0.25rem;">`;
+
+  for (const dateStr of dates) {
+    const dt = new Date(dateStr);
+    const dayName = dayNames[dt.getDay()];
+    const dateStatus = getDateStatus(dateStr);
+    const conflict = checkConflict([dateStr], s, e);
+
+    let statusIcon, statusText, statusColor, borderColor;
+    if (conflict.conflict) {
+      hasConflict = true;
+      if (!conflictDate) { conflictDate = dateStr; conflictBooking = conflict.booking; }
+      statusIcon = '❌';
+      statusText = `Konflik: "${conflict.booking.kegiatan || conflict.booking.name}" (${formatTime(conflict.booking.startTime)}–${formatTime(conflict.booking.endTime)})`;
+      statusColor = 'var(--danger, #ef4444)';
+      borderColor = 'var(--danger, #ef4444)';
+    } else if (dateStatus === 'full') {
+      hasConflict = true;
+      if (!conflictDate) { conflictDate = dateStr; }
+      statusIcon = '🔴';
+      statusText = 'Penuh sepanjang hari';
+      statusColor = 'var(--danger, #ef4444)';
+      borderColor = 'var(--danger, #ef4444)';
+    } else if (dateStatus === 'partial') {
+      statusIcon = '🟡';
+      statusText = 'Sebagian jam terisi, waktu Anda tersedia';
+      statusColor = 'var(--warning, #f59e0b)';
+      borderColor = 'var(--warning, #f59e0b)';
+    } else {
+      statusIcon = '🟢';
+      statusText = 'Tersedia';
+      statusColor = 'var(--success, #10b981)';
+      borderColor = 'var(--success, #10b981)';
+    }
+
+    html += `
+      <div style="display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.75rem;background:var(--bg-card);border:1px solid var(--border);border-left:3px solid ${borderColor};border-radius:8px;font-size:0.85rem;">
+        <span>${statusIcon}</span>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;">${dayName}, ${formatDate(dateStr)}</div>
+          <div style="font-size:0.75rem;color:${statusColor};margin-top:2px;">${statusText}</div>
+        </div>
+        <div style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">${formatTime(s)}–${formatTime(e)}</div>
+      </div>`;
+  }
+  html += `</div>`;
+
+  statusEl.innerHTML = html;
+
+  if (hasConflict) {
+    previewEl.innerHTML = `<div class="alert alert-danger" style="margin-top:1rem;">❌ Terdapat konflik jadwal pada beberapa tanggal. Silakan ubah waktu atau hari yang dipilih.</div>`;
+    nextBtn.disabled = true;
+  } else {
+    previewEl.innerHTML = `<div class="alert alert-success" style="margin-top:1rem;">✅ Semua ${dates.length} tanggal tersedia! Booking siap dilanjutkan.</div>`;
+    nextBtn.disabled = false;
   }
 }
 </script>
